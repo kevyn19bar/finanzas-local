@@ -1,0 +1,59 @@
+@import "tailwindcss";
+:root {
+  --app-accent: #9cef43;
+  --app-bg: #020617;
+  --app-font: ui-sans-serif, system-ui, sans-serif;
+  --app-radius: 1.25rem;
+  --app-pad: 1rem;
+}
+
+body,
+.app-bg-surface {
+  background-color: var(--app-bg) !important;
+  font-family: var(--app-font) !important;
+}
+
+.app-bg-header {
+  background-color: color-mix(in srgb, var(--app-bg) 90%, transparent) !important;
+}
+
+.app-density-pad {
+  padding: var(--app-pad) !important;
+}
+
+/* Sincroniza acentos principales con el color elegido por el usuario, preservando ingresos semánticos */
+.bg-emerald-500:not(.semantic-income),
+.bg-\[\#9cef43\] {
+  background-color: var(--app-accent) !important;
+}
+
+.bg-\[\#9cef43\]\/20 {
+  background-color: color-mix(in srgb, var(--app-accent) 20%, transparent) !important;
+}
+
+.bg-\[\#9cef43\]\/15 {
+  background-color: color-mix(in srgb, var(--app-accent) 15%, transparent) !important;
+}
+
+.text-emerald-400:not(.semantic-income),
+.text-emerald-300:not(.semantic-income),
+.text-\[\#9cef43\] {
+  color: var(--app-accent) !important;
+}
+
+.border-emerald-400:not(.semantic-income),
+.border-\[\#9cef43\] {
+  border-color: var(--app-accent) !important;
+}
+
+.border-\[\#9cef43\]\/30 {
+  border-color: color-mix(in srgb, var(--app-accent) 30%, transparent) !important;
+}
+
+.rounded-3xl {
+  border-radius: var(--app-radius) !important;
+}
+
+.rounded-2xl {
+  border-radius: calc(var(--app-radius) * 0.8) !important;
+}

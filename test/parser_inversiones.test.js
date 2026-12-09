@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parsearNotificacionBancaria } from '../src/utils/notificacionParser.js';
+import { calcularRendimientoDiarioEA } from '../src/utils/inversionesService.js';
+
+test('Parser: Nomina Bancolombia -> INGRESO con fecha real', () => {
+  const msg = 'Bancolombia: Recibiste un pago por $1,673,935.00 de DIGITAL PROFIT a tu cuenta AHORROS, el 18:57 a las 26/11/2026.';
+  const res = parsearNotificacionBancaria(msg, { nombreUsuario: 'Kevyn' });
+  assert.equal(res.tipo, 'INGRESO');
+  assert.equal(res.monto, 1673935);
+  assert.equal(res.banco, 'Bancolombia');
+  assert.equal(res.fecha_hora, '2026-11-26T18:57:00-05:00');
+});
+
+test('Parser: Retiro cajero Bancolombia -> TRANSFERENCIA a EFECTIVO', () => {
+  const msg = 'Bancolombia: Retiraste $1.200.000,00 en DIVERPLZA_3 de tu T.Deb **5027 el 28/11/2026 a las 13:11.';
+  const res = parsearNotificacionBancaria(msg, { nombreUsuario: 'Kevyn' });
+  assert.equal(res.tipo, 'TRANSFERENCIA');
+  assert.equal(res.monto, 1200000);
+  assert.equal(res.ultimos_4, '5027');
+  assert.equal(res.destino_tipo, 'EFECTIVO');
+});
+
+test('Parser: Bre-B a llave propia -> TRANSFERENCIA a Nu', () => {
+  const msg = 'Bancolombia: KEVYN, transferiste $250,000.00 a la llave @xma291 desde tu cuenta *3272 a KEVYN STEVEN BARAJAS el 28/11/26 a las 15:33. Con Bre-b es de una y gratis.';
+  const res = parsearNotificacionBancaria(msg, { nombreUsuario: 'Kevyn' });
+  assert.equal(res.tipo, 'TRANSFERENCIA');
+  assert.equal(res.monto, 250000);
+  assert.equal(res.ultimos_4, '3272');
+  assert.equal(res.destino_hint, 'Nu');
+});
+
+test('Parser: Recarga TuLlave por Nequi -> GASTO tomando Total $42.830', () => {
+  const msg = '¡Transacción exitosa!\nTipo de transacción\ttullave\nFecha y hora\t29/11/2026 - 10:00 a.m\nMétodo de pago\tNequi *****7922\nValor de la recarga\t$42.600\nComisión de Maas\t$230\nTotal\t$42.830';
+  const res = parsearNotificacionBancaria(msg, { nombreUsuario: 'Kevyn' });
+  assert.equal(res.tipo, 'GASTO');
+  assert.equal(res.monto, 42830);
+  assert.equal(res.ultimos_4, '7922');
+  assert.equal(res.banco, 'Nequi');
+  assert.equal(res.categoria_hint, 'Transporte');
+});
+
+test('Parser: Bre-B sin separador de miles ($84600.00) -> GASTO exacto', () => {
+  const msg = 'Alertas y Notificaciones - ¡Listo! Todo salió bien con tus movimientos Bancolombia: KEVYN, transferiste $84600.00 a la llave @comercio desde tu cuenta *3272 a TIENDA LOCAL el 01/12/26 a las 20:30.';
+  const res = parsearNotificacionBancaria(msg, { nombreUsuario: 'Kevyn' });
+  assert.equal(res.tipo, 'GASTO');
+  assert.equal(res.monto, 84600);
+  assert.equal(res.ultimos_4, '3272');
+});
+
+test('Parser: Davipay Tarjeta Credito Nu -> GASTO en CREDITO Nu', () => {
+  const msg = `Davipay Hola, Kevyn Barajas Ha realizado una transacción en COLOMBIA TELECOMUNICACIONES S.A. E.S.P TRANSACCIÓN ACEPTADA $71,925.00 COP Referencia Davipay 397374024 Fecha y hora transacción 04/12/2026 09:38 AM Medio de pago Crédito Mastercard Banco NU PAGAMENTOS SA Estado Aceptada Subtotal $71,925.00 COP IVA $0.00 COP`;
+  const res = parsearNotificacionBancaria(msg, { nombreUsuario: 'Kevyn' });
+  assert.equal(res.tipo, 'GASTO');
+  assert.equal(res.monto, 71925);
+  assert.equal(res.banco, 'Nu');
+  assert.equal(res.tipo_cuenta_hint, 'CREDITO');
+  assert.equal(parsearNotificacionBancaria('Davipay TRANSACCIÓN RECHAZADA $71,925.00 COP Estado Rechazada'), null);
+});
+
+test('Inversiones: calcularRendimientoDiarioEA calcula Cajita Nu 9.25% EA y retencion', () => {
+  const sinRet = calcularRendimientoDiarioEA(50000, 9.25, 5, 0);
+  assert.ok(sinRet.saldoFinal > 50055 && sinRet.saldoFinal < 50070);
+  const conRet = calcularRendimientoDiarioEA(50000, 9.25, 5, 7);
+  assert.ok(conRet.rendimientoNeto < sinRet.rendimientoNeto);
+  const anual = calcularRendimientoDiarioEA(50000, 9.25, 365, 0);
+  assert.equal(anual.saldoFinal, 54625);
+});
