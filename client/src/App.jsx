@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import FinanzasTab from './components/FinanzasTab';
-import { Wallet, Download, Upload, Smartphone } from 'lucide-react';
+import { Download, Upload, Smartphone } from 'lucide-react';
 import { aplicarPreferenciasDOM, obtenerPreferenciasLocal } from './utils/themeEngine';
 import { api } from './services/api';
 import { useFeedback } from './components/ui/feedbackStore';
@@ -64,9 +64,11 @@ export default function App() {
     <div className="min-h-screen app-bg-surface text-white max-w-2xl mx-auto relative">
       <header className="px-4 py-4 flex justify-between items-center border-b border-slate-900 sticky top-0 app-bg-header backdrop-blur z-10">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
-            <Wallet size={18} />
-          </div>
+          <img
+            src="/icon-192.png"
+            alt="Finanzas Local"
+            className="w-9 h-9 rounded-2xl border border-emerald-500/30 object-cover shrink-0"
+          />
           <div>
             <h1 className="text-base font-bold text-emerald-400 flex items-center gap-1.5">
               Finanzas Local

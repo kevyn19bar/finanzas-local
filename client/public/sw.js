@@ -1,9 +1,9 @@
-const CACHE_NAME = 'finanzas-local-v1';
+const CACHE_NAME = 'finanzas-local-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/', '/index.html', '/manifest.webmanifest']))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/', '/index.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png']))
   );
 });
 
