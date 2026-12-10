@@ -590,7 +590,7 @@ export default function FinanzasTab() {
                 onClick={() => setModalImportar(true)}
                 className="text-[11px] font-bold text-sky-300 bg-sky-500/15 border border-sky-500/30 px-2.5 py-1 rounded-xl flex items-center gap-1"
               >
-                <Mail size={12} /> Gmail / Billetera
+                <Mail size={12} /> MacroDroid / Bancos
               </button>
             </div>
 

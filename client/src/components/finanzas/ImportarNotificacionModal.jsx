@@ -3,9 +3,15 @@ import { api } from '../../services/api';
 import { useFeedback } from '../ui/feedbackStore';
 import { X, Sparkles, Copy, Check, Smartphone, KeyRound, RefreshCw, Zap, Bell, HardDriveDownload } from 'lucide-react';
 
-export default function ImportarNotificacionModal({ abierto, onCerrar, onPrecargarMovimiento, onAutoRegistrado }) {
+export default function ImportarNotificacionModal({
+  abierto = true,
+  onCerrar,
+  onDetectado,
+  onPrecargarMovimiento,
+  onAutoRegistrado,
+}) {
   const { toast } = useFeedback();
-  const [modo, setModo] = useState('PEGAR'); // 'PEGAR' | 'MACRODROID'
+  const [modo, setModo] = useState('MACRODROID'); // 'MACRODROID' | 'PEGAR'
   const [texto, setTexto] = useState('');
   const [procesando, setProcesando] = useState(false);
   const [copiadoId, setCopiadoId] = useState('');
@@ -84,6 +90,7 @@ export default function ImportarNotificacionModal({ abierto, onCerrar, onPrecarg
         onAutoRegistrado?.();
         onCerrar();
       } else {
+        onDetectado?.(res);
         onPrecargarMovimiento?.(res);
         setTexto('');
         onCerrar();
