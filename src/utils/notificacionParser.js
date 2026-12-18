@@ -171,7 +171,9 @@ function detectarBancoEnCadena(textoNorm, esNombreApp = false) {
 function detectarBancoPorApp(appRaw) {
   const a = normalizarTexto(appRaw);
   if (!a) return { banco: null, esCorreo: false };
-  if (/(?:gmail|outlook|mail|correo|spark|yahoo)/i.test(a)) return { banco: null, esCorreo: true };
+  if (/(?:gmail|outlook|mail|correo|spark|yahoo|mensajes|messages|sms)/i.test(a)) {
+    return { banco: null, esCorreo: true };
+  }
   return { banco: detectarBancoEnCadena(a, true), esCorreo: false };
 }
 

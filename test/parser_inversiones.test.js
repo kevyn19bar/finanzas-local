@@ -141,6 +141,23 @@ EXTRA:`;
   assert.equal(res.monto, 15500);
   assert.equal(res.banco, 'Nequi');
   assert.equal(res.descripcion, 'Pago de BRANDON RESTREPO');
+
+  const msg500 = `APP: Nequi Colombia
+TITULO: Envío
+TEXTO: DANIEL CAMACHO te envió 500, ¡lo mejor!
+EXTRA:`;
+  const res500 = parsearNotificacionBancaria(msg500, { nombreUsuario: 'Kevyn' });
+  assert.equal(res500.tipo, 'INGRESO');
+  assert.equal(res500.monto, 500);
+  assert.equal(res500.banco, 'Nequi');
+  assert.equal(res500.descripcion, 'Pago de DANIEL CAMACHO');
+
+  // SMS OTP no bancario desde Mensajes debe ser ignorado
+  const smsOtp = `APP: Mensajes
+TITULO: 85432
+TEXTO: Tu codigo de verificacion es de 482910
+EXTRA:`;
+  assert.equal(parsearNotificacionBancaria(smsOtp, { nombreUsuario: 'Kevyn' }), null);
 });
 
 test('Inversiones: calcularRendimientoDiarioEA calcula Cajita Nu 9.25% EA y retencion', () => {
