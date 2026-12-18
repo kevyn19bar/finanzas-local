@@ -131,6 +131,18 @@ test('Parser: Bancos de Colombia (Falabella, Uala, Banco de Bogota) y cuenta per
   assert.equal(custom.monto, 32000);
 });
 
+test('Parser: Nequi ingreso sin signo $ ("BRANDON RESTREPO te envió 15500, ¡lo mejor!")', () => {
+  const msg = `APP: Nequi Colombia
+TITULO: Envío
+TEXTO: BRANDON RESTREPO te envió 15500, ¡lo mejor!
+EXTRA:`;
+  const res = parsearNotificacionBancaria(msg, { nombreUsuario: 'Kevyn' });
+  assert.equal(res.tipo, 'INGRESO');
+  assert.equal(res.monto, 15500);
+  assert.equal(res.banco, 'Nequi');
+  assert.equal(res.descripcion, 'Pago de BRANDON RESTREPO');
+});
+
 test('Inversiones: calcularRendimientoDiarioEA calcula Cajita Nu 9.25% EA y retencion', () => {
   const sinRet = calcularRendimientoDiarioEA(50000, 9.25, 5, 0);
   assert.ok(sinRet.saldoFinal > 50055 && sinRet.saldoFinal < 50070);

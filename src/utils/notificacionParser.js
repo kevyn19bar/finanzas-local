@@ -213,7 +213,9 @@ export function parsearNotificacionBancaria(textoRaw = '', opciones = {}) {
   const montoMatch =
     totalMatch ||
     texto.match(/(?:\$|COP\s*)\s*([0-9]{1,3}(?:[.,][0-9]{3})+(?:[.,][0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)/i) ||
-    texto.match(/(?:por|valor|monto|de)\s+\$?\s*([0-9]{1,3}(?:[.,][0-9]{3})+|[0-9]{4,}(?:[.,][0-9]{1,2})?)/i);
+    texto.match(
+      /(?:por|valor|monto|de|envi[oó]|enviaste|transfiri[oó]|transferiste|recibiste|pagaste|pag[oó]|retiraste|compraste|gastaste|consign[oó]|abon[oó])\s+\$?\s*([0-9]{1,3}(?:[.,][0-9]{3})+(?:[.,][0-9]{1,2})?|[0-9]{3,}(?:[.,][0-9]{1,2})?)/i
+    );
 
   const monto = montoMatch ? parsearMontoStr(montoMatch[1]) : null;
   if (!monto) return null;
@@ -393,11 +395,15 @@ export function parsearNotificacionBancaria(textoRaw = '', opciones = {}) {
   // F) Ingresos (nómina, pagos recibidos)
   const palabrasIngreso = ['recibiste', 'te envio', 'te transfirio', 'abono', 'consignacion', 'nomina', 'pago recibido', 'ingreso', 'te consignaron'];
   if (palabrasIngreso.some((p) => lower.includes(p))) {
+    const remitenteAntes = texto.match(
+      /(?:^|\n)\s*([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ ._-]{2,40}?)\s+te\s+(?:envi[oó]|transfiri[oó]|pag[oó]|consign[oó])/i
+    );
     const deMatch = textoPlano.match(/de\s+([A-Z0-9][A-Za-z0-9ÁÉÍÓÚÑáéíóúñ &._-]{2,35}?)(?:\s+(?:a\s+tu|el|en)|[.,\n]|$)/i);
+    const remitente = remitenteAntes ? remitenteAntes[1].trim() : deMatch ? deMatch[1].trim() : '';
     return {
       tipo: 'INGRESO',
       monto,
-      descripcion: deMatch ? `Pago de ${deMatch[1].trim()}` : 'Ingreso recibido',
+      descripcion: remitente ? `Pago de ${remitente}` : 'Ingreso recibido',
       ultimos_4,
       banco,
       tipo_cuenta_hint: tipo_cuenta_hint || 'DEBITO',
