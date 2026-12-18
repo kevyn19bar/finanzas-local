@@ -822,7 +822,9 @@ export default function FinanzasTab() {
                     activa
                       ? esCredito
                         ? 'bg-purple-500/15 border-purple-400'
-                        : 'bg-emerald-500/15 border-emerald-400'
+                        : esEfectivo
+                        ? 'bg-amber-500/15 border-amber-400'
+                        : 'bg-cyan-500/15 border-cyan-400'
                       : 'bg-slate-900 border-slate-800'
                   }`}
                 >
@@ -882,7 +884,17 @@ export default function FinanzasTab() {
               <div className="bg-slate-900 p-4 rounded-3xl border border-slate-800 space-y-3">
                 <div className="flex justify-between items-center border-b border-slate-800 pb-3">
                   <div>
-                    <span className={`text-[10px] uppercase font-bold ${esCredito ? 'text-purple-400' : esInversion ? 'text-indigo-400' : 'text-emerald-400'}`}>
+                    <span
+                      className={`text-[10px] uppercase font-bold ${
+                        esCredito
+                          ? 'text-purple-400'
+                          : esInversion
+                          ? 'text-indigo-400'
+                          : esEfectivo
+                          ? 'text-amber-400'
+                          : 'text-cyan-400'
+                      }`}
+                    >
                       {esCredito
                         ? `Tarjeta de Crédito${ctActual.ultimos_4 ? ` •••• ${ctActual.ultimos_4}` : ''}`
                         : esInversion

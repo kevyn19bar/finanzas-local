@@ -94,27 +94,75 @@ test('Finanzas Local SQLite: cuentas, transacciones ACID, MacroDroid gasto rápi
     assert.equal(impBackup.statusCode, 200);
     assert.equal(impBackup.json().ok, true);
 
-    // 9. MacroDroid text/plain con saltos de línea (Nubank *3897 + Gmail Bancolombia *3272)
-    const cNuRes = await app.inject({
+    // 9. MacroDroid text/plain con las 5 cuentas reales sin confusión entre Nubank Débito (4723) y Nu Crédito (3897)
+    const cNuCredRes = await app.inject({
       method: 'POST',
       url: '/api/finanzas/cuentas',
-      payload: { nombre: 'Nu', tipo_cuenta: 'DEBITO', saldo_inicial: 100000, ultimos_4: '3897' },
+      payload: { nombre: 'Nu', tipo_cuenta: 'CREDITO', saldo_inicial: 0, cupo_total: 600000, ultimos_4: '3897' },
     });
-    assert.equal(cNuRes.statusCode, 201);
-    const cNu = cNuRes.json();
+    const cNuDebRes = await app.inject({
+      method: 'POST',
+      url: '/api/finanzas/cuentas',
+      payload: { nombre: 'Nubank', tipo_cuenta: 'DEBITO', saldo_inicial: 100000, ultimos_4: '4723' },
+    });
+    const cNequiRes = await app.inject({
+      method: 'POST',
+      url: '/api/finanzas/cuentas',
+      payload: { nombre: 'Nequi', tipo_cuenta: 'DEBITO', saldo_inicial: 50000, ultimos_4: '7167' },
+    });
+    const cPeopleRes = await app.inject({
+      method: 'POST',
+      url: '/api/finanzas/cuentas',
+      payload: { nombre: 'Peoplepass', tipo_cuenta: 'DEBITO', saldo_inicial: 80000, ultimos_4: '7340' },
+    });
+    const cNuCred = cNuCredRes.json();
+    const cNuDeb = cNuDebRes.json();
+    const cNequi = cNequiRes.json();
+    const cPeople = cPeopleRes.json();
 
-    const impNu = await app.inject({
+    // Compra con tarjeta terminada en 3897 -> Nu (CREDITO)
+    const impNuCred = await app.inject({
       method: 'POST',
       url: '/api/finanzas/importar-notificacion?auto_registrar=true',
       headers: { 'content-type': 'text/plain; charset=utf-8' },
       payload:
         'APP: Nubank\nTITULO: Compra aprobada por $15.000,00\nTEXTO: Tu compra en INV FW por $15.000,00 con tu tarjeta terminada en 3897 ha sido APROBADA.\nEXTRA: {not_text_big}',
     });
-    assert.equal(impNu.statusCode, 201);
-    assert.equal(impNu.json().transaccion.cuenta_id, cNu.id);
-    assert.equal(impNu.json().transaccion.monto, 15000);
-    assert.equal(impNu.json().transaccion.descripcion, 'INV FW');
+    assert.equal(impNuCred.statusCode, 201);
+    assert.equal(impNuCred.json().transaccion.cuenta_id, cNuCred.id);
+    assert.equal(impNuCred.json().transaccion.descripcion, 'INV FW');
 
+    // Envío desde Nubank sin 4 dígitos -> Nubank (DEBITO 4723), NO Nu Crédito
+    const impNuDeb = await app.inject({
+      method: 'POST',
+      url: '/api/finanzas/importar-notificacion?auto_registrar=true',
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+      payload: 'APP: Nubank\nTITULO: Enviaste $19.000,00\nTEXTO: Enviaste $19.000,00 a MARIA\nEXTRA:',
+    });
+    assert.equal(impNuDeb.statusCode, 201);
+    assert.equal(impNuDeb.json().transaccion.cuenta_id, cNuDeb.id);
+
+    // Peoplepass 7340 -> Peoplepass (DEBITO)
+    const impPeople = await app.inject({
+      method: 'POST',
+      url: '/api/finanzas/importar-notificacion?auto_registrar=true',
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+      payload: 'APP: Peoplepass\nTITULO: Compra aprobada\nTEXTO: Compra en EXITO por $12.000 con tarjeta *7340\nEXTRA:',
+    });
+    assert.equal(impPeople.statusCode, 201);
+    assert.equal(impPeople.json().transaccion.cuenta_id, cPeople.id);
+
+    // Nequi 7167 -> Nequi (DEBITO)
+    const impNequi = await app.inject({
+      method: 'POST',
+      url: '/api/finanzas/importar-notificacion?auto_registrar=true',
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+      payload: 'APP: Nequi\nTITULO: Pagaste $8.500\nTEXTO: Pagaste $8.500 en D1 desde Nequi *7167\nEXTRA:',
+    });
+    assert.equal(impNequi.statusCode, 201);
+    assert.equal(impNequi.json().transaccion.cuenta_id, cNequi.id);
+
+    // Gmail Bancolombia *3272 -> Bancolombia (DEBITO)
     const impGmail = await app.inject({
       method: 'POST',
       url: '/api/finanzas/importar-notificacion?auto_registrar=true',

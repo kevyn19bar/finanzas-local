@@ -119,6 +119,7 @@ function detectarBancoPorApp(appRaw) {
   if (a.includes('daviplata')) return { banco: 'Daviplata', esCorreo: false };
   if (a.includes('davivienda')) return { banco: 'Davivienda', esCorreo: false };
   if (a.includes('rappipay')) return { banco: 'RappiPay', esCorreo: false };
+  if (a.includes('peoplepass')) return { banco: 'Peoplepass', esCorreo: false };
   if (a.includes('bbva')) return { banco: 'BBVA', esCorreo: false };
   if (a.includes('lulo')) return { banco: 'Lulo', esCorreo: false };
   return { banco: null, esCorreo: false };
@@ -176,6 +177,7 @@ export function parsearNotificacionBancaria(textoRaw = '', opciones = {}) {
     { key: 'nubank', nombre: 'Nu' },
     { key: 'nu ', nombre: 'Nu' },
     { key: 'rappipay', nombre: 'RappiPay' },
+    { key: 'peoplepass', nombre: 'Peoplepass' },
     { key: 'bbva', nombre: 'BBVA' },
     { key: 'lulobank', nombre: 'Lulo' },
   ];
@@ -334,7 +336,7 @@ export function parsearNotificacionBancaria(textoRaw = '', opciones = {}) {
         : 'Transferencia enviada',
       ultimos_4,
       banco,
-      tipo_cuenta_hint,
+      tipo_cuenta_hint: tipo_cuenta_hint || 'DEBITO',
       destino_tipo: null,
       destino_hint: null,
       categoria_hint: null,
@@ -345,13 +347,14 @@ export function parsearNotificacionBancaria(textoRaw = '', opciones = {}) {
   // F) Ingresos (nómina, pagos recibidos)
   const palabrasIngreso = ['recibiste', 'te envio', 'te transfirio', 'abono', 'consignacion', 'nomina', 'pago recibido', 'ingreso', 'te consignaron'];
   if (palabrasIngreso.some((p) => lower.includes(p))) {
-    const deMatch = texto.match(/de\s+([A-Z0-9][A-Za-z0-9ÁÉÍÓÚÑáéíóúñ &._-]{2,35}?)(?:\s+(?:a\s+tu|el|en)|[.,\n]|$)/i);
+    const deMatch = textoPlano.match(/de\s+([A-Z0-9][A-Za-z0-9ÁÉÍÓÚÑáéíóúñ &._-]{2,35}?)(?:\s+(?:a\s+tu|el|en)|[.,\n]|$)/i);
     return {
       tipo: 'INGRESO',
       monto,
       descripcion: deMatch ? `Pago de ${deMatch[1].trim()}` : 'Ingreso recibido',
       ultimos_4,
       banco,
+      tipo_cuenta_hint: tipo_cuenta_hint || 'DEBITO',
       destino_tipo: null,
       destino_hint: null,
       categoria_hint: lower.includes('pago') || lower.includes('nomina') ? 'Salario' : null,

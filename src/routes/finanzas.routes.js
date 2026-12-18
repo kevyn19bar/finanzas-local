@@ -983,6 +983,10 @@ export default async function finanzasRoutes(fastify) {
         )) ||
       (parsed.banco &&
         cuentas.find(
+          (c) => c.nombre.toLowerCase().includes(parsed.banco.toLowerCase()) && c.tipo_cuenta === 'DEBITO'
+        )) ||
+      (parsed.banco &&
+        cuentas.find(
           (c) => c.nombre.toLowerCase().includes(parsed.banco.toLowerCase()) && c.tipo_cuenta !== 'INVERSION'
         )) ||
       (parsed.tipo_cuenta_hint && cuentas.find((c) => c.tipo_cuenta === parsed.tipo_cuenta_hint)) ||
