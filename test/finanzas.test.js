@@ -93,6 +93,39 @@ test('Finanzas Local SQLite: cuentas, transacciones ACID, MacroDroid gasto rápi
     });
     assert.equal(impBackup.statusCode, 200);
     assert.equal(impBackup.json().ok, true);
+
+    // 9. MacroDroid text/plain con saltos de línea (Nubank *3897 + Gmail Bancolombia *3272)
+    const cNuRes = await app.inject({
+      method: 'POST',
+      url: '/api/finanzas/cuentas',
+      payload: { nombre: 'Nu', tipo_cuenta: 'DEBITO', saldo_inicial: 100000, ultimos_4: '3897' },
+    });
+    assert.equal(cNuRes.statusCode, 201);
+    const cNu = cNuRes.json();
+
+    const impNu = await app.inject({
+      method: 'POST',
+      url: '/api/finanzas/importar-notificacion?auto_registrar=true',
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+      payload:
+        'APP: Nubank\nTITULO: Compra aprobada por $15.000,00\nTEXTO: Tu compra en INV FW por $15.000,00 con tu tarjeta terminada en 3897 ha sido APROBADA.\nEXTRA: {not_text_big}',
+    });
+    assert.equal(impNu.statusCode, 201);
+    assert.equal(impNu.json().transaccion.cuenta_id, cNu.id);
+    assert.equal(impNu.json().transaccion.monto, 15000);
+    assert.equal(impNu.json().transaccion.descripcion, 'INV FW');
+
+    const impGmail = await app.inject({
+      method: 'POST',
+      url: '/api/finanzas/importar-notificacion?auto_registrar=true',
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+      payload:
+        'APP: Gmail\nTITULO: alertasynotificaciones\nTEXTO: Alertas y Notificaciones\nEXTRA: Alertas y Notificaciones\n¡Listo!\nBancolombia: KEVYN, transferiste $15,000.00 a la llave @3242259416 des-\nde tu cuenta *3272 a YENIFER AMADOR el 11/12/26 a las 13:00. Con Bre-b es de una y gratis.',
+    });
+    assert.equal(impGmail.statusCode, 201);
+    assert.equal(impGmail.json().transaccion.cuenta_id, cBan.id);
+    assert.equal(impGmail.json().transaccion.monto, 15000);
+    assert.equal(impGmail.json().transaccion.descripcion, 'Pago Bre-B a YENIFER AMADOR');
   } finally {
     await app.close();
   }

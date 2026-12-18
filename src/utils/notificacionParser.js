@@ -52,13 +52,88 @@ function extraerFechaHoraISO(texto) {
   return `${yyyy}-${mm}-${dd}T${String(hh).padStart(2, '0')}:${String(min).padStart(2, '0')}:00-05:00`;
 }
 
+function limpiarPlaceholdersMacrodroid(str) {
+  return String(str || '')
+    .replace(/\{(?:not_text|not_text_big|not_text_lines|notification|not_title|not_app_name|not_subtext|sms_message|sms_name)\}/gi, '')
+    .trim();
+}
+
+function normalizarPayloadMacrodroid(textoRaw, appOpcional = '') {
+  const limpio = limpiarPlaceholdersMacrodroid(textoRaw);
+  let app = limpiarPlaceholdersMacrodroid(appOpcional);
+
+  // Soporta formato text/plain estructurado desde MacroDroid:
+  // APP: Nubank
+  // TITULO: Compra aprobada por $15.000,00
+  // TEXTO: Tu compra en INV FW...
+  // EXTRA: ...
+  if (/^\s*(?:APP|TITULO|TEXTO|EXTRA)\s*:/im.test(limpio)) {
+    const secciones = { app: '', titulo: '', texto: '', extra: '' };
+    let actual = null;
+    for (const linea of limpio.split(/\r?\n/)) {
+      const m = linea.match(/^\s*(APP|TITULO|TEXTO|EXTRA)\s*:\s*(.*)$/i);
+      if (m) {
+        actual = m[1].toLowerCase();
+        secciones[actual] = m[2].trim();
+      } else if (actual) {
+        secciones[actual] = secciones[actual] ? `${secciones[actual]}\n${linea}` : linea;
+      }
+    }
+    if (!app && secciones.app) app = secciones.app.trim();
+    const partes = [];
+    if (secciones.titulo) partes.push(secciones.titulo.trim());
+    if (secciones.texto) partes.push(secciones.texto.trim());
+    if (secciones.extra) {
+      const extraNorm = secciones.extra.trim();
+      const yaIncluido = partes.some((p) => p.includes(extraNorm));
+      if (!yaIncluido) {
+        // Si EXTRA contiene completo a TEXTO (caso típico de Gmail), reemplaza TEXTO para no duplicar
+        if (secciones.texto && extraNorm.includes(secciones.texto.trim())) {
+          const idx = partes.indexOf(secciones.texto.trim());
+          if (idx >= 0) partes[idx] = extraNorm;
+        } else {
+          partes.push(extraNorm);
+        }
+      }
+    }
+    return {
+      app,
+      texto: partes.join('\n').trim(),
+    };
+  }
+
+  return { app, texto: limpio };
+}
+
+function detectarBancoPorApp(appRaw) {
+  const a = String(appRaw || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+  if (!a) return { banco: null, esCorreo: false };
+  if (/(?:gmail|outlook|mail|correo|spark|yahoo)/i.test(a)) return { banco: null, esCorreo: true };
+  if (/^nu$|^nu\b|nubank|nu\s+colombia|nu\s+pagamentos/i.test(a)) return { banco: 'Nu', esCorreo: false };
+  if (a.includes('bancolombia')) return { banco: 'Bancolombia', esCorreo: false };
+  if (a.includes('nequi')) return { banco: 'Nequi', esCorreo: false };
+  if (a.includes('daviplata')) return { banco: 'Daviplata', esCorreo: false };
+  if (a.includes('davivienda')) return { banco: 'Davivienda', esCorreo: false };
+  if (a.includes('rappipay')) return { banco: 'RappiPay', esCorreo: false };
+  if (a.includes('bbva')) return { banco: 'BBVA', esCorreo: false };
+  if (a.includes('lulo')) return { banco: 'Lulo', esCorreo: false };
+  return { banco: null, esCorreo: false };
+}
+
 // Parser especializado para correos/SMS/comprobantes bancarios en Colombia:
 // Bancolombia (nómina, retiros, Bre-B, transferencias), Nequi, TuLlave/Maas, Nu (Cajita/Abre Caminos), Daviplata
 export function parsearNotificacionBancaria(textoRaw = '', opciones = {}) {
-  const texto = String(textoRaw || '').trim();
+  const { app, texto: textoBase } = normalizarPayloadMacrodroid(textoRaw, opciones.app);
+  const texto = String(textoBase || '').trim();
   if (!texto) return null;
 
-  const lower = texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  // Texto en una sola línea (deshace cortes con guion de notificaciones de correo, ej. "des-\nde")
+  const textoPlano = texto.replace(/-\s*\r?\n\s*/g, '').replace(/\s+/g, ' ').trim();
+  const lower = textoPlano.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
   // Ignorar transacciones rechazadas/declinadas/fallidas de pasarelas como Davipay
   if (/(?:transaccion|estado)\s*[:\t ]*(?:rechazad|declinad|fallid|anulad|cancelad)/i.test(lower)) {
@@ -84,9 +159,9 @@ export function parsearNotificacionBancaria(textoRaw = '', opciones = {}) {
 
   // 2. Últimos 4 dígitos de la cuenta/tarjeta ORIGEN (evita capturar cuentas destino)
   const origenMatch =
-    texto.match(/(?:desde\s+tu\s+cuenta|de\s+tu\s+t\.(?:deb|cred)\.?|nequi|metodo\s+de\s+pago[^\n]*?)\s*\*{1,6}(\d{4})\b/i) ||
-    texto.match(/(?:t\.(?:deb|cred)\.?|tarjeta\s*(?:no\.?|#)?|terminad[ao]\s+en|cta\.?)\s*\*{0,6}(\d{4})\b/i) ||
-    texto.match(/\*{1,6}(\d{4})\b/);
+    textoPlano.match(/(?:desde\s+tu\s+cuenta|de\s+tu\s+t\.(?:deb|cred)\.?|nequi|metodo\s+de\s+pago[^\n]*?)\s*\*{1,6}(\d{4})\b/i) ||
+    textoPlano.match(/(?:t\.(?:deb|cred)\.?|tarjeta\s*(?:no\.?|#)?|terminad[ao]\s+en|cta\.?)\s*\*{0,6}(\d{4})\b/i) ||
+    textoPlano.match(/\*{1,6}(\d{4})\b/);
   const ultimos_4 = origenMatch ? origenMatch[1] : null;
 
   // 3. Banco / Billetera origen y tipo de cuenta (CREDITO vs DEBITO)
@@ -104,7 +179,14 @@ export function parsearNotificacionBancaria(textoRaw = '', opciones = {}) {
     { key: 'bbva', nombre: 'BBVA' },
     { key: 'lulobank', nombre: 'Lulo' },
   ];
-  const banco = bancos.find((b) => lower.includes(b.key))?.nombre || null;
+  const infoApp = detectarBancoPorApp(app);
+  const bancoTexto = bancos.find((b) => lower.includes(b.key))?.nombre || null;
+  const banco = bancoTexto || infoApp.banco || null;
+
+  // Si llegó desde Gmail/correo pero no menciona ningún banco, pasarela ni cuenta, ignorar (evita spam/promos)
+  if (infoApp.esCorreo && !banco && !ultimos_4 && !lower.includes('davipay') && !lower.includes('tullave')) {
+    return null;
+  }
 
   let tipo_cuenta_hint = null;
   if (/(?:medio\s+de\s+pago[^\n]*?credito|t\.?\s*cred|tarjeta\s+de\s+credito|credito\s+(?:mastercard|visa|amex))/i.test(lower)) {
@@ -199,8 +281,8 @@ export function parsearNotificacionBancaria(textoRaw = '', opciones = {}) {
 
   // D) Transferencia Bre-B / llave
   if (lower.includes('transferiste') && (lower.includes('llave') || lower.includes('bre-b'))) {
-    const destMatch = texto.match(/desde\s+tu\s+cuenta\s+\*?\d+\s+a\s+([A-ZÁÉÍÓÚÑ ]{3,40}?)\s+el\s+\d{2}\//i);
-    const llaveMatch = texto.match(/llave\s+([@A-Za-z0-9._-]+)/i);
+    const destMatch = textoPlano.match(/desde\s+tu\s+cuenta\s+\*?\d+\s+a\s+([A-ZÁÉÍÓÚÑ ]{3,40}?)\s+el\s+\d{2}\//i);
+    const llaveMatch = textoPlano.match(/llave\s+([@A-Za-z0-9._-]+)/i);
     const destinatario = destMatch ? destMatch[1].trim() : '';
     const destNorm = destinatario.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const esMismoTitular =
@@ -234,15 +316,25 @@ export function parsearNotificacionBancaria(textoRaw = '', opciones = {}) {
     };
   }
 
-  // E) Transferencia a cuenta de tercero
-  if (lower.includes('transferiste')) {
-    const ctaDest = texto.match(/a\s+la\s+cuenta\s+\*?(\d+)/i);
+  // E) Transferencia / envío a cuenta o persona (Bancolombia, Nu, Nequi)
+  if (lower.includes('transferiste') || lower.includes('enviaste')) {
+    const ctaDest = textoPlano.match(/a\s+la\s+cuenta\s+\*?(\d+)/i);
+    const personaDest = textoPlano.match(
+      /(?:enviaste|transferiste)\s+(?:un\s+\w+\s+por\s+)?\$?[0-9.,]+\s+a\s+([A-Za-zÁÉÍÓÚÑáéíóúñ0-9 ._-]{2,45}?)(?:\s+(?:el|desde|por|con|a\s+la|a\s+tu|\d{2}\/)|[.,\n]|$)/i
+    );
     return {
       tipo: 'GASTO',
       monto,
-      descripcion: ctaDest ? `Transferencia a cta *${ctaDest[1].slice(-4)}` : 'Transferencia enviada',
+      descripcion: ctaDest
+        ? `Transferencia a cta *${ctaDest[1].slice(-4)}`
+        : personaDest
+        ? `Envío a ${personaDest[1].trim()}`
+        : lower.includes('enviaste')
+        ? 'Envío de dinero'
+        : 'Transferencia enviada',
       ultimos_4,
       banco,
+      tipo_cuenta_hint,
       destino_tipo: null,
       destino_hint: null,
       categoria_hint: null,

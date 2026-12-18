@@ -58,6 +58,57 @@ test('Parser: Davipay Tarjeta Credito Nu -> GASTO en CREDITO Nu', () => {
   assert.equal(parsearNotificacionBancaria('Davipay TRANSACCIÓN RECHAZADA $71,925.00 COP Estado Rechazada'), null);
 });
 
+test('Parser: MacroDroid text/plain Nubank compra aprobada tarjeta 3897', () => {
+  const msg = `APP: Nubank
+TITULO: Compra aprobada por $15.000,00
+TEXTO: Tu compra en INV FW por $15.000,00 con tu tarjeta terminada en 3897 ha sido APROBADA.
+EXTRA: {not_text_big}`;
+  const res = parsearNotificacionBancaria(msg, { nombreUsuario: 'Kevyn' });
+  assert.equal(res.tipo, 'GASTO');
+  assert.equal(res.monto, 15000);
+  assert.equal(res.banco, 'Nu');
+  assert.equal(res.ultimos_4, '3897');
+  assert.equal(res.descripcion, 'INV FW');
+});
+
+test('Parser: MacroDroid text/plain Gmail Bancolombia Bre-B con saltos de linea', () => {
+  const msg = `APP: Gmail
+TITULO: alertasynotificaciones
+TEXTO: Alertas y Notificaciones
+EXTRA: Alertas y Notificaciones
+¡Listo!
+Todo salió bien con tus movimientos
+Bancolombia: KEVYN, transferiste $15,000.00 a la llave @3242259416 des-
+de tu cuenta *3272 a YENIFER AMADOR el 11/12/26 a las 13:00. Con Bre-b es de una y gratis.`;
+  const res = parsearNotificacionBancaria(msg, { nombreUsuario: 'Kevyn' });
+  assert.equal(res.tipo, 'GASTO');
+  assert.equal(res.monto, 15000);
+  assert.equal(res.banco, 'Bancolombia');
+  assert.equal(res.ultimos_4, '3272');
+  assert.equal(res.descripcion, 'Pago Bre-B a YENIFER AMADOR');
+  assert.equal(res.fecha_hora, '2026-12-11T13:00:00-05:00');
+});
+
+test('Parser: MacroDroid Enviaste limpia {not_text} y detecta banco desde APP', () => {
+  const msg = `APP: Nubank
+TITULO: Enviaste $19.000,00
+TEXTO: Enviaste $19.000,00 a JUAN PEREZ {not_text}
+EXTRA:`;
+  const res = parsearNotificacionBancaria(msg, { nombreUsuario: 'Kevyn' });
+  assert.equal(res.tipo, 'GASTO');
+  assert.equal(res.monto, 19000);
+  assert.equal(res.banco, 'Nu');
+  assert.equal(res.descripcion, 'Envío a JUAN PEREZ');
+});
+
+test('Parser: Gmail promocional sin banco ni tarjeta es ignorado', () => {
+  const msg = `APP: Gmail
+TITULO: Rappi Promociones
+TEXTO: Aprovecha $15.000 de descuento hoy
+EXTRA:`;
+  assert.equal(parsearNotificacionBancaria(msg, { nombreUsuario: 'Kevyn' }), null);
+});
+
 test('Inversiones: calcularRendimientoDiarioEA calcula Cajita Nu 9.25% EA y retencion', () => {
   const sinRet = calcularRendimientoDiarioEA(50000, 9.25, 5, 0);
   assert.ok(sinRet.saldoFinal > 50055 && sinRet.saldoFinal < 50070);

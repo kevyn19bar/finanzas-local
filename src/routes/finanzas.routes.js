@@ -931,7 +931,25 @@ export default async function finanzasRoutes(fastify) {
   // 12. IMPORTAR NOTIFICACIÓN BANCARIA (100% OFFLINE — MACRODROID PUSH/SMS + IDEMPOTENCIA)
   fastify.post('/importar-notificacion', async (request, reply) => {
     if (!validarWebhookSiAplica(request, reply)) return;
-    const { texto, auto_registrar = false, idempotency_key = null } = request.body || {};
+    const esTextoPlano = typeof request.body === 'string';
+    const bodyObj = esTextoPlano ? {} : request.body || {};
+    const queryAuto =
+      request.query?.auto_registrar === 'true' ||
+      request.query?.auto_registrar === '1' ||
+      request.query?.auto_registrar === true;
+    const auto_registrar = bodyObj.auto_registrar !== undefined ? Boolean(bodyObj.auto_registrar) : queryAuto;
+    const idempotency_key = bodyObj.idempotency_key || request.query?.idempotency_key || null;
+
+    let texto = '';
+    let app = bodyObj.app || request.query?.app || '';
+    if (esTextoPlano) {
+      texto = request.body;
+    } else if (bodyObj.texto || bodyObj.titulo || bodyObj.texto_largo) {
+      const partes = [bodyObj.titulo, bodyObj.texto, bodyObj.texto_largo].filter(
+        (p) => p && String(p).trim()
+      );
+      texto = partes.join('\n');
+    }
 
     if (!texto || !String(texto).trim()) {
       return reply.code(400).send({ error: 'Pega el texto de la notificación bancaria o SMS.' });
@@ -945,10 +963,10 @@ export default async function finanzasRoutes(fastify) {
       llavesPropias = ['@xma291'];
     }
 
-    const parsed = parsearNotificacionBancaria(texto, { nombreUsuario, llavesPropias });
+    const parsed = parsearNotificacionBancaria(texto, { nombreUsuario, llavesPropias, app });
     if (!parsed || !parsed.monto) {
       return reply.code(400).send({
-        error: 'No se detectó un monto válido en la notificación. Incluye el valor (ej: $45.000).',
+        error: 'No se detectó un monto o notificación bancaria válida. Incluye el valor (ej: $45.000).',
       });
     }
 

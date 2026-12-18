@@ -16,13 +16,17 @@ Servidor Fastify + SQLite nativo (`node:sqlite`, cero compilación nativa) + Fro
 
 ## 2. Automatizaciones MacroDroid (URL base `http://127.0.0.1:3000`)
 
-### A. Auto-registro de Bancos (Push / SMS — Nu, Nequi, Bancolombia, Daviplata)
-- **Disparador:** Notificación recibida (selecciona Nu, Nequi, Bancolombia, Daviplata) o SMS recibido.
-- **Acción:** Solicitud HTTP → `POST http://127.0.0.1:3000/api/finanzas/importar-notificacion`
-- **Tipo de contenido:** `application/json`
+### A. Auto-registro de Bancos (Push / Gmail / SMS — Nu, Nequi, Bancolombia, Daviplata)
+- **Disparador 1:** Notificación recibida → selecciona `Nubank` (Nu), `Nequi`, `Bancolombia`, `Daviplata`.
+- **Disparador 2 (opcional para correos de alertas):** Notificación recibida → `Gmail` con filtro de contenido `Bancolombia` o `alertasynotificaciones` o `Davipay`.
+- **Acción:** Solicitud HTTP → `POST http://127.0.0.1:3000/api/finanzas/importar-notificacion?auto_registrar=true`
+- **Tipo de contenido:** `text/plain` *(importante: evita que los saltos de línea de Gmail rompan el JSON y usa los magic texts reales de MacroDroid; `{not_text}` NO existe en MacroDroid)*.
 - **Cuerpo:**
-  ```json
-  {"texto": "{not_title} {not_text}", "auto_registrar": true}
+  ```text
+  APP: {not_app_name}
+  TITULO: {not_title}
+  TEXTO: {notification}
+  EXTRA: {not_text_big}
   ```
 - *(Incluye deduplicación automática por `idempotency_key`: si la notificación se reintenta, no duplica el gasto).*
 

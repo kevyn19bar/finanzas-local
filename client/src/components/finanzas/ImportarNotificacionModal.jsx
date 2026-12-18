@@ -102,7 +102,8 @@ export default function ImportarNotificacionModal({
     }
   };
 
-  const bodyBancos = '{"texto": "{not_title} {not_text}", "auto_registrar": true}';
+  const urlBancos = `${baseLocal}/api/finanzas/importar-notificacion?auto_registrar=true`;
+  const bodyBancos = 'APP: {not_app_name}\nTITULO: {not_title}\nTEXTO: {notification}\nEXTRA: {not_text_big}';
   const bodyGastoRapido = '{"monto": "{lv=monto}", "descripcion": "{lv=desc}", "cuenta": "EFECTIVO", "tipo": "GASTO"}';
 
   return (
@@ -176,25 +177,27 @@ export default function ImportarNotificacionModal({
             <div className="bg-slate-950 border border-slate-800 rounded-2xl p-3 space-y-2">
               <div className="flex justify-between items-center">
                 <span className="font-bold text-emerald-400 flex items-center gap-1.5">
-                  <Zap size={13} /> 1. Bancos Push / SMS (Nu, Nequi, Bancolombia)
+                  <Zap size={13} /> 1. Bancos Push / Gmail (Nu, Nequi, Bancolombia)
                 </span>
                 <button
                   type="button"
-                  onClick={() => copiar('bancos', `${baseLocal}/api/finanzas/importar-notificacion`, 'URL Bancos')}
+                  onClick={() => copiar('bancos', urlBancos, 'URL Bancos')}
                   className="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1 rounded-lg text-[10px] flex items-center gap-1"
                 >
                   {copiadoId === 'bancos' ? <Check size={11} /> : <Copy size={11} />} URL
                 </button>
               </div>
               <p className="text-[11px] text-slate-400">
-                Disparador: <b>Notificación recibida</b> o <b>SMS recibido</b> → Acción: HTTP POST a{' '}
-                <code className="text-emerald-300">{baseLocal}/api/finanzas/importar-notificacion</code>
+                Disparador: <b>Notificación recibida</b> (Nubank, Nequi, Bancolombia, Daviplata y Gmail filtrado por{' '}
+                <code>Bancolombia</code>/<code>alertasynotificaciones</code>) → HTTP POST a{' '}
+                <code className="text-emerald-300 break-all">{urlBancos}</code> con Tipo de contenido{' '}
+                <code className="text-amber-300">text/plain</code> (evita errores por saltos de línea en Gmail):
               </p>
               <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 rounded-xl p-2">
-                <code className="text-[10px] text-slate-300 flex-1 break-all">{bodyBancos}</code>
+                <pre className="text-[10px] text-slate-300 flex-1 whitespace-pre-wrap font-mono">{bodyBancos}</pre>
                 <button
                   type="button"
-                  onClick={() => copiar('body-bancos', bodyBancos, 'JSON Bancos')}
+                  onClick={() => copiar('body-bancos', bodyBancos, 'Cuerpo Bancos')}
                   className="text-emerald-400 hover:text-emerald-300 p-1"
                 >
                   {copiadoId === 'body-bancos' ? <Check size={13} /> : <Copy size={13} />}
