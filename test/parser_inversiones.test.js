@@ -109,6 +109,28 @@ EXTRA:`;
   assert.equal(parsearNotificacionBancaria(msg, { nombreUsuario: 'Kevyn' }), null);
 });
 
+test('Parser: Bancos de Colombia (Falabella, Uala, Banco de Bogota) y cuenta personalizada dinamica', () => {
+  const falabella = parsearNotificacionBancaria('APP: Banco Falabella\nTITULO: Compra aprobada\nTEXTO: Compra en HOMECENTER por $89.900');
+  assert.equal(falabella.banco, 'Falabella');
+  assert.equal(falabella.monto, 89900);
+
+  const uala = parsearNotificacionBancaria('APP: Ualá\nTITULO: Pagaste $24.500\nTEXTO: Pagaste $24.500 en FARMATODO');
+  assert.equal(uala.banco, 'Uala');
+  assert.equal(uala.monto, 24500);
+
+  const bogota = parsearNotificacionBancaria('APP: Gmail\nTITULO: Banco de Bogotá\nTEXTO: Banco de Bogotá informa compra por $50.000 en RAPPI');
+  assert.equal(bogota.banco, 'Bogota');
+  assert.equal(bogota.monto, 50000);
+
+  // Cuenta personalizada que NO está en la lista estática, detectada dinámicamente por cuentasNombres
+  const custom = parsearNotificacionBancaria(
+    'APP: Coopcentral\nTITULO: Compra exitosa\nTEXTO: Compra por $32.000 en TIENDA',
+    { cuentasNombres: ['Bancolombia', 'Coopcentral'] }
+  );
+  assert.equal(custom.banco, 'Coopcentral');
+  assert.equal(custom.monto, 32000);
+});
+
 test('Inversiones: calcularRendimientoDiarioEA calcula Cajita Nu 9.25% EA y retencion', () => {
   const sinRet = calcularRendimientoDiarioEA(50000, 9.25, 5, 0);
   assert.ok(sinRet.saldoFinal > 50055 && sinRet.saldoFinal < 50070);

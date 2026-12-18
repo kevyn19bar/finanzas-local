@@ -105,28 +105,91 @@ function normalizarPayloadMacrodroid(textoRaw, appOpcional = '') {
   return { app, texto: limpio };
 }
 
-function detectarBancoPorApp(appRaw) {
-  const a = String(appRaw || '')
+function normalizarTexto(str) {
+  return String(str || '')
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .trim();
-  if (!a) return { banco: null, esCorreo: false };
-  if (/(?:gmail|outlook|mail|correo|spark|yahoo)/i.test(a)) return { banco: null, esCorreo: true };
-  if (/^nu$|^nu\b|nubank|nu\s+colombia|nu\s+pagamentos/i.test(a)) return { banco: 'Nu', esCorreo: false };
-  if (a.includes('bancolombia')) return { banco: 'Bancolombia', esCorreo: false };
-  if (a.includes('nequi')) return { banco: 'Nequi', esCorreo: false };
-  if (a.includes('daviplata')) return { banco: 'Daviplata', esCorreo: false };
-  if (a.includes('davivienda')) return { banco: 'Davivienda', esCorreo: false };
-  if (a.includes('rappipay')) return { banco: 'RappiPay', esCorreo: false };
-  if (a.includes('peoplepass')) return { banco: 'Peoplepass', esCorreo: false };
-  if (a.includes('bbva')) return { banco: 'BBVA', esCorreo: false };
-  if (a.includes('lulo')) return { banco: 'Lulo', esCorreo: false };
-  return { banco: null, esCorreo: false };
 }
 
-// Parser especializado para correos/SMS/comprobantes bancarios en Colombia:
-// Bancolombia (nómina, retiros, Bre-B, transferencias), Nequi, TuLlave/Maas, Nu (Cajita/Abre Caminos), Daviplata
+// Bancos, neobancos, billeteras y tarjetas más usados en Colombia
+const BANCOS_COLOMBIA = [
+  { keys: ['bancolombia'], nombre: 'Bancolombia' },
+  { keys: ['nequi'], nombre: 'Nequi' },
+  { keys: ['nu pagamentos', 'nubank', 'nu colombia', 'abre caminos', 'cajita', 'nu '], nombre: 'Nu' },
+  { keys: ['daviplata'], nombre: 'Daviplata' },
+  { keys: ['davivienda'], nombre: 'Davivienda' },
+  { keys: ['peoplepass'], nombre: 'Peoplepass' },
+  { keys: ['rappipay', 'rappicard'], nombre: 'RappiPay' },
+  { keys: ['bbva'], nombre: 'BBVA' },
+  { keys: ['lulobank', 'lulo bank', 'lulo'], nombre: 'Lulo' },
+  { keys: ['banco de bogota', 'bancodebogota'], nombre: 'Bogota' },
+  { keys: ['banco de occidente', 'bancodeoccidente'], nombre: 'Occidente' },
+  { keys: ['banco popular', 'bancopopular'], nombre: 'Popular' },
+  { keys: ['av villas', 'avvillas'], nombre: 'AV Villas' },
+  { keys: ['falabella'], nombre: 'Falabella' },
+  { keys: ['scotiabank', 'colpatria'], nombre: 'Colpatria' },
+  { keys: ['itau'], nombre: 'Itau' },
+  { keys: ['caja social', 'cajasocial'], nombre: 'Caja Social' },
+  { keys: ['banco agrario', 'bancoagrario'], nombre: 'Agrario' },
+  { keys: ['bancoomeva'], nombre: 'Bancoomeva' },
+  { keys: ['pichincha'], nombre: 'Pichincha' },
+  { keys: ['finandina'], nombre: 'Finandina' },
+  { keys: ['serfinanza'], nombre: 'Serfinanza' },
+  { keys: ['banco w'], nombre: 'Banco W' },
+  { keys: ['bancamia'], nombre: 'Bancamia' },
+  { keys: ['sudameris', 'gnb sudameris'], nombre: 'Sudameris' },
+  { keys: ['uala'], nombre: 'Uala' },
+  { keys: ['bold'], nombre: 'Bold' },
+  { keys: ['global66'], nombre: 'Global66' },
+  { keys: ['dale!', 'dale colombia'], nombre: 'Dale' },
+  { keys: ['movii'], nombre: 'Movii' },
+  { keys: ['tpaga'], nombre: 'Tpaga' },
+  { keys: ['powwi'], nombre: 'Powwi' },
+  { keys: ['claro pay', 'claropay'], nombre: 'Claro Pay' },
+  { keys: ['mercado pago', 'mercadopago'], nombre: 'Mercado Pago' },
+  { keys: ['tarjeta exito', 'tuya'], nombre: 'Tuya' },
+  { keys: ['codensa', 'credito facil'], nombre: 'Codensa' },
+  { keys: ['alkosto'], nombre: 'Alkosto' },
+  { keys: ['sistecredito'], nombre: 'Sistecredito' },
+  { keys: ['addi'], nombre: 'Addi' },
+];
+
+function detectarBancoEnCadena(textoNorm, esNombreApp = false) {
+  if (!textoNorm) return null;
+  if (esNombreApp && /^nu$|^nu\b/i.test(textoNorm)) return 'Nu';
+  if (esNombreApp && /^dale!?$/i.test(textoNorm)) return 'Dale';
+  for (const b of BANCOS_COLOMBIA) {
+    if (b.keys.some((k) => textoNorm.includes(k))) {
+      return b.nombre;
+    }
+  }
+  return null;
+}
+
+function detectarBancoPorApp(appRaw) {
+  const a = normalizarTexto(appRaw);
+  if (!a) return { banco: null, esCorreo: false };
+  if (/(?:gmail|outlook|mail|correo|spark|yahoo)/i.test(a)) return { banco: null, esCorreo: true };
+  return { banco: detectarBancoEnCadena(a, true), esCorreo: false };
+}
+
+function detectarBancoPorCuentasUsuario(textoNorm, appNorm, cuentasNombres = []) {
+  if (!Array.isArray(cuentasNombres) || cuentasNombres.length === 0) return null;
+  const fuente = `${appNorm} ${textoNorm}`;
+  for (const nombreOrig of cuentasNombres) {
+    const n = normalizarTexto(nombreOrig);
+    if (!n || n.length < 3 || n === 'efectivo') continue;
+    const escaped = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp(`\\b${escaped}\\b`, 'i').test(fuente)) {
+      return nombreOrig;
+    }
+  }
+  return null;
+}
+
+// Parser especializado para correos/SMS/comprobantes bancarios en Colombia
 export function parsearNotificacionBancaria(textoRaw = '', opciones = {}) {
   const { app, texto: textoBase } = normalizarPayloadMacrodroid(textoRaw, opciones.app);
   const texto = String(textoBase || '').trim();
@@ -134,18 +197,15 @@ export function parsearNotificacionBancaria(textoRaw = '', opciones = {}) {
 
   // Texto en una sola línea (deshace cortes con guion de notificaciones de correo, ej. "des-\nde")
   const textoPlano = texto.replace(/-\s*\r?\n\s*/g, '').replace(/\s+/g, ' ').trim();
-  const lower = textoPlano.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const lower = normalizarTexto(textoPlano);
+  const appNorm = normalizarTexto(app);
 
   // Ignorar transacciones rechazadas/declinadas/fallidas de pasarelas como Davipay
   if (/(?:transaccion|estado)\s*[:\t ]*(?:rechazad|declinad|fallid|anulad|cancelad)/i.test(lower)) {
     return null;
   }
 
-  const nombreUsuarioNorm = String(opciones.nombreUsuario || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim();
+  const nombreUsuarioNorm = normalizarTexto(opciones.nombreUsuario || '');
   const primerNombre = nombreUsuarioNorm.split(/\s+/)[0] || '';
 
   // 1. Monto: priorizar "Total $..." en recibos detallados (ej. TuLlave/Maas)
@@ -165,25 +225,11 @@ export function parsearNotificacionBancaria(textoRaw = '', opciones = {}) {
     textoPlano.match(/\*{1,6}(\d{4})\b/);
   const ultimos_4 = origenMatch ? origenMatch[1] : null;
 
-  // 3. Banco / Billetera origen y tipo de cuenta (CREDITO vs DEBITO)
-  const bancos = [
-    { key: 'nu pagamentos', nombre: 'Nu' },
-    { key: 'bancolombia', nombre: 'Bancolombia' },
-    { key: 'nequi', nombre: 'Nequi' },
-    { key: 'daviplata', nombre: 'Daviplata' },
-    { key: 'davivienda', nombre: 'Davivienda' },
-    { key: 'abre caminos', nombre: 'Nu' },
-    { key: 'cajita', nombre: 'Nu' },
-    { key: 'nubank', nombre: 'Nu' },
-    { key: 'nu ', nombre: 'Nu' },
-    { key: 'rappipay', nombre: 'RappiPay' },
-    { key: 'peoplepass', nombre: 'Peoplepass' },
-    { key: 'bbva', nombre: 'BBVA' },
-    { key: 'lulobank', nombre: 'Lulo' },
-  ];
+  // 3. Banco / Billetera origen (catálogo Colombia + APP + matching dinámico contra cuentas del usuario)
   const infoApp = detectarBancoPorApp(app);
-  const bancoTexto = bancos.find((b) => lower.includes(b.key))?.nombre || null;
-  const banco = bancoTexto || infoApp.banco || null;
+  const bancoTexto = detectarBancoEnCadena(lower, false);
+  const bancoCuentaUsuario = detectarBancoPorCuentasUsuario(lower, appNorm, opciones.cuentasNombres);
+  const banco = bancoTexto || infoApp.banco || bancoCuentaUsuario || null;
 
   // Si llegó desde Gmail/correo pero no menciona ningún banco, pasarela ni cuenta, ignorar (evita spam/promos)
   if (infoApp.esCorreo && !banco && !ultimos_4 && !lower.includes('davipay') && !lower.includes('tullave')) {

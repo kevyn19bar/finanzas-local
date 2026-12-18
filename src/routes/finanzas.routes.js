@@ -963,34 +963,32 @@ export default async function finanzasRoutes(fastify) {
       llavesPropias = ['@xma291'];
     }
 
-    const parsed = parsearNotificacionBancaria(texto, { nombreUsuario, llavesPropias, app });
+    const cuentas = db.prepare('SELECT id, nombre, tipo_cuenta, ultimos_4 FROM cuentas_metodo ORDER BY id ASC').all();
+    const cats = db.prepare('SELECT id, nombre, tipo FROM categorias_finanzas ORDER BY id ASC').all();
+    const cuentasNombres = cuentas.filter((c) => c.tipo_cuenta !== 'EFECTIVO').map((c) => c.nombre);
+
+    const parsed = parsearNotificacionBancaria(texto, { nombreUsuario, llavesPropias, app, cuentasNombres });
     if (!parsed || !parsed.monto) {
       return reply.code(400).send({
         error: 'No se detectó un monto o notificación bancaria válida. Incluye el valor (ej: $45.000).',
       });
     }
 
-    const cuentas = db.prepare('SELECT id, nombre, tipo_cuenta, ultimos_4 FROM cuentas_metodo ORDER BY id ASC').all();
-    const cats = db.prepare('SELECT id, nombre, tipo FROM categorias_finanzas ORDER BY id ASC').all();
+    const norm = (s) =>
+      String(s || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+    const bancoNorm = norm(parsed.banco);
+    const coincideBanco = (c) => bancoNorm && norm(c.nombre).includes(bancoNorm);
 
     const cuentaMatch =
       (parsed.ultimos_4 && cuentas.find((c) => c.ultimos_4 && String(c.ultimos_4) === String(parsed.ultimos_4))) ||
-      (parsed.banco &&
-        parsed.tipo_cuenta_hint &&
-        cuentas.find(
-          (c) =>
-            c.nombre.toLowerCase().includes(parsed.banco.toLowerCase()) && c.tipo_cuenta === parsed.tipo_cuenta_hint
-        )) ||
-      (parsed.banco &&
-        cuentas.find(
-          (c) => c.nombre.toLowerCase().includes(parsed.banco.toLowerCase()) && c.tipo_cuenta === 'DEBITO'
-        )) ||
-      (parsed.banco &&
-        cuentas.find(
-          (c) => c.nombre.toLowerCase().includes(parsed.banco.toLowerCase()) && c.tipo_cuenta !== 'INVERSION'
-        )) ||
+      (bancoNorm && parsed.tipo_cuenta_hint && cuentas.find((c) => coincideBanco(c) && c.tipo_cuenta === parsed.tipo_cuenta_hint)) ||
+      (bancoNorm && cuentas.find((c) => coincideBanco(c) && c.tipo_cuenta === 'DEBITO')) ||
+      (bancoNorm && cuentas.find((c) => coincideBanco(c) && c.tipo_cuenta !== 'INVERSION')) ||
       (parsed.tipo_cuenta_hint && cuentas.find((c) => c.tipo_cuenta === parsed.tipo_cuenta_hint)) ||
-      (parsed.banco && cuentas.find((c) => c.nombre.toLowerCase().includes(parsed.banco.toLowerCase()))) ||
+      (bancoNorm && cuentas.find((c) => coincideBanco(c))) ||
       cuentas[0] ||
       null;
 
